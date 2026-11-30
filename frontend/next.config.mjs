@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  allowedDevOrigins: ['192.168.29.47'],
+  allowedDevOrigins: ['192.168.29.47', '*.trycloudflare.com'],
   output: 'export',
   images: {
     unoptimized: true,

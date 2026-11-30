@@ -27,12 +27,12 @@ export default function Footer() {
               <img
                 src="/logo/logo.svg"
                 alt="Subspens - Free Online Subscription Tracker"
-                className="h-7 w-auto object-contain brightness-0 invert opacity-90 shrink-0"
+                className="h-8 w-auto object-contain brightness-0 invert opacity-90 shrink-0 -translate-y-0.5"
               />
               <img
                 src="/logo/logo-t.svg"
                 alt="Subspens"
-                className="h-7 w-auto object-contain brightness-0 invert opacity-90 shrink-0"
+                className="h-9 w-auto object-contain brightness-0 invert opacity-90 shrink-0"
               />
             </Link>
             <p className="text-sm text-white/60 leading-relaxed max-w-sm">
