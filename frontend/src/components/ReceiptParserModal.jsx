@@ -3,8 +3,10 @@
 import { useState, useRef, useEffect } from 'react';
 import { api } from '../api/client';
 import { formatMoney } from '../utils/date';
+import { useToast } from '../context/ToastContext';
 
 export default function ReceiptParserModal({ isOpen, onClose, onParsed }) {
+  const toast = useToast();
   const [tab, setTab] = useState('upload'); // 'upload' | 'text'
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
@@ -55,7 +57,9 @@ export default function ReceiptParserModal({ isOpen, onClose, onParsed }) {
     if (!selected) return;
 
     if (selected.size > 15 * 1024 * 1024) {
-      setError('File size too large (maximum 15MB allowed).');
+      const msg = 'File size too large (maximum 15MB allowed).';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -76,7 +80,9 @@ export default function ReceiptParserModal({ isOpen, onClose, onParsed }) {
     const dropped = e.dataTransfer.files?.[0];
     if (dropped) {
       if (dropped.size > 15 * 1024 * 1024) {
-        setError('File size too large (maximum 15MB allowed).');
+        const msg = 'File size too large (maximum 15MB allowed).';
+        setError(msg);
+        toast.error(msg);
         return;
       }
       setFile(dropped);
@@ -109,6 +115,7 @@ export default function ReceiptParserModal({ isOpen, onClose, onParsed }) {
     setIsProcessing(true);
     setProgress(15);
     setProgressStatus('Reading document data…');
+    let progressInterval = null;
 
     try {
       let fileBase64 = null;
@@ -145,7 +152,7 @@ export default function ReceiptParserModal({ isOpen, onClose, onParsed }) {
       setProgress(50);
       setProgressStatus('Analyzing receipt with Gemini LLM…');
 
-      const progressInterval = setInterval(() => {
+      progressInterval = setInterval(() => {
         setProgress((prev) => {
           if (prev >= 85) {
             clearInterval(progressInterval);
@@ -166,17 +173,22 @@ export default function ReceiptParserModal({ isOpen, onClose, onParsed }) {
       setProgressStatus('Creating subscriptions in your account…');
 
       setTimeout(() => {
+        const importedCount = response?.subscriptions?.length || 0;
         setProgress(100);
         setProgressStatus('Successfully parsed & imported!');
         setIsProcessing(false);
         setSuccessResult(response);
+        toast.success(`Imported ${importedCount} subscription${importedCount === 1 ? '' : 's'}!`);
         if (onParsed) onParsed(response.subscriptions);
       }, 400);
     } catch (err) {
+      if (progressInterval) clearInterval(progressInterval);
       setIsProcessing(false);
       setProgress(0);
       setProgressStatus('');
-      setError(err.message || 'Failed to parse receipt.');
+      const msg = err.message || 'Failed to parse receipt.';
+      setError(msg);
+      toast.error(msg);
     }
   }
 

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../api/client';
 import RadialFillButton from './RadialFillButton';
 import {
@@ -47,6 +48,7 @@ export default function SettingsModal({ isOpen, onClose }) {
     deleteAccount,
     logout,
   } = useAuth();
+  const toast = useToast();
   const router = useRouter();
 
   const [activeSection, setActiveSection] = useState('account');
@@ -130,8 +132,11 @@ export default function SettingsModal({ isOpen, onClose }) {
       const res = await api.updateName(name.trim());
       updateTokenAndUser(res.token, res.user);
       setNameMessage({ type: 'success', text: 'Display name updated successfully.' });
+      toast.success('Display name updated!');
     } catch (err) {
-      setNameMessage({ type: 'error', text: err.message || 'Failed to update name.' });
+      const msg = err.message || 'Failed to update name.';
+      setNameMessage({ type: 'error', text: msg });
+      toast.error(msg);
     } finally {
       setNameLoading(false);
     }
@@ -148,10 +153,13 @@ export default function SettingsModal({ isOpen, onClose }) {
       });
       updateTokenAndUser(res.token, res.user);
       setEmailMessage({ type: 'success', text: 'Email address updated successfully.' });
+      toast.success('Email address updated!');
       setNewEmail('');
       setEmailPassword('');
     } catch (err) {
-      setEmailMessage({ type: 'error', text: err.message || 'Failed to update email.' });
+      const msg = err.message || 'Failed to update email.';
+      setEmailMessage({ type: 'error', text: msg });
+      toast.error(msg);
     } finally {
       setEmailLoading(false);
     }
@@ -162,11 +170,15 @@ export default function SettingsModal({ isOpen, onClose }) {
     setPasswordMessage(null);
 
     if (newPassword.length < 8) {
-      setPasswordMessage({ type: 'error', text: 'New password must be at least 8 characters.' });
+      const msg = 'New password must be at least 8 characters.';
+      setPasswordMessage({ type: 'error', text: msg });
+      toast.error(msg);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordMessage({ type: 'error', text: 'Passwords do not match.' });
+      const msg = 'Passwords do not match.';
+      setPasswordMessage({ type: 'error', text: msg });
+      toast.error(msg);
       return;
     }
 
@@ -177,11 +189,14 @@ export default function SettingsModal({ isOpen, onClose }) {
         newPassword,
       });
       setPasswordMessage({ type: 'success', text: 'Password updated successfully.' });
+      toast.success('Password updated successfully!');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err) {
-      setPasswordMessage({ type: 'error', text: err.message || 'Failed to update password.' });
+      const msg = err.message || 'Failed to update password.';
+      setPasswordMessage({ type: 'error', text: msg });
+      toast.error(msg);
     } finally {
       setPasswordLoading(false);
     }
@@ -192,7 +207,9 @@ export default function SettingsModal({ isOpen, onClose }) {
     setDeleteError('');
 
     if (deleteConfirmation.trim().toUpperCase() !== 'DELETE') {
-      setDeleteError('Please type DELETE to confirm.');
+      const msg = 'Please type DELETE to confirm.';
+      setDeleteError(msg);
+      toast.error(msg);
       return;
     }
 

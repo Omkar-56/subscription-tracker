@@ -2,10 +2,12 @@
 
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { api } from '../api/client';
+import { useToast } from './ToastContext';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const toast = useToast();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [guestCurrency, setGuestCurrency] = useState('INR');
@@ -49,25 +51,43 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async (email, password) => {
-    const { user, token } = await api.login({ email, password });
-    localStorage.setItem('subspens_token', token);
-    setUser(user);
-    setAuthModal(null);
-  }, []);
+    try {
+      const { user, token } = await api.login({ email, password });
+      localStorage.setItem('subspens_token', token);
+      setUser(user);
+      setAuthModal(null);
+      toast.success('Signed in successfully!');
+    } catch (err) {
+      toast.error(err.message || 'Failed to sign in');
+      throw err;
+    }
+  }, [toast]);
 
   const register = useCallback(async (name, email, password) => {
-    const { user, token } = await api.register({ name, email, password });
-    localStorage.setItem('subspens_token', token);
-    setUser(user);
-    setAuthModal(null);
-  }, []);
+    try {
+      const { user, token } = await api.register({ name, email, password });
+      localStorage.setItem('subspens_token', token);
+      setUser(user);
+      setAuthModal(null);
+      toast.success('Account created successfully!');
+    } catch (err) {
+      toast.error(err.message || 'Failed to create account');
+      throw err;
+    }
+  }, [toast]);
 
   const loginWithGoogle = useCallback(async (credential) => {
-    const { user, token } = await api.googleAuth(credential);
-    localStorage.setItem('subspens_token', token);
-    setUser(user);
-    setAuthModal(null);
-  }, []);
+    try {
+      const { user, token } = await api.googleAuth(credential);
+      localStorage.setItem('subspens_token', token);
+      setUser(user);
+      setAuthModal(null);
+      toast.success('Signed in successfully!');
+    } catch (err) {
+      toast.error(err.message || 'Google sign-in failed');
+      throw err;
+    }
+  }, [toast]);
 
   const setBaseCurrency = useCallback(async (currency) => {
     localStorage.setItem('subspens_base_currency', currency);
@@ -76,11 +96,15 @@ export function AuthProvider({ children }) {
       try {
         const { user: updated } = await api.updateCurrency(currency);
         setUser(updated);
+        toast.success(`Display currency set to ${currency}`);
       } catch (err) {
         console.error('Failed to update currency preference:', err);
+        toast.error(err.message || 'Could not update currency');
       }
+    } else {
+      toast.success(`Display currency set to ${currency}`);
     }
-  }, [user]);
+  }, [user, toast]);
 
   const updateUser = useCallback((updatedUser) => {
     setUser(updatedUser);
@@ -96,19 +120,26 @@ export function AuthProvider({ children }) {
   }, []);
 
   const deleteAccount = useCallback(async (payload) => {
-    await api.deleteAccount(payload);
-    localStorage.removeItem('subspens_token');
-    localStorage.removeItem('subtrack_token');
-    setUser(null);
-    setSettingsOpen(false);
-  }, []);
+    try {
+      await api.deleteAccount(payload);
+      localStorage.removeItem('subspens_token');
+      localStorage.removeItem('subtrack_token');
+      setUser(null);
+      setSettingsOpen(false);
+      toast.success('Account deleted');
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete account');
+      throw err;
+    }
+  }, [toast]);
 
   const logout = useCallback(() => {
     localStorage.removeItem('subspens_token');
     localStorage.removeItem('subtrack_token');
     setUser(null);
     setSettingsOpen(false);
-  }, []);
+    toast.success('Signed out successfully');
+  }, [toast]);
 
   const isPro = Boolean(user && (user.plan === 'pro' || user.plan === 'lifetime'));
   const baseCurrency = user?.baseCurrency || guestCurrency || 'INR';

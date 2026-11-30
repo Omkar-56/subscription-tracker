@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 
 export default function ResetPassword() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token') || '';
   const router = useRouter();
   const { setAuthModal } = useAuth();
+  const toast = useToast();
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -25,17 +27,23 @@ export default function ResetPassword() {
     setError('');
 
     if (!token) {
-      setError('Missing reset token. Please use the link sent to your email.');
+      const msg = 'Missing reset token. Please use the link sent to your email.';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters long.');
+      const msg = 'Password must be at least 8 characters long.';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+      const msg = 'Passwords do not match.';
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -43,8 +51,11 @@ export default function ResetPassword() {
     try {
       await api.resetPassword({ token, newPassword: password });
       setSuccess(true);
+      toast.success('Password updated successfully!');
     } catch (err) {
-      setError(err.message || 'Failed to reset password. The link may have expired.');
+      const msg = err.message || 'Failed to reset password. The link may have expired.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }

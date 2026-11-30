@@ -41,16 +41,16 @@ body {
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background-color: #047857 ;
+    background-color: #064e3b;
     border-radius: 9999px;
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: #065f46;
+    background-color: #043c2e;
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb:active {
-    background-color: #065f46;
+    background-color: #043c2e;
   }
 
   .custom-scrollbar::-webkit-scrollbar-button,
@@ -234,4 +234,60 @@ h1, h2, h3, h4, h5, h6,
   font-weight: 600;
   text-shadow: none;
   filter: drop-shadow(0 6px 12px rgba(6, 78, 59, 0.09));
+}
+
+/* Action feedback toast card animations (GPU-composited) */
+@keyframes toast-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes toast-exit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.toast-enter {
+  animation: toast-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.toast-exit {
+  animation: toast-exit 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.toast-progress-bar {
+  animation-name: toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter,
+  .toast-exit {
+    animation-duration: 0.01ms;
+  }
 }
