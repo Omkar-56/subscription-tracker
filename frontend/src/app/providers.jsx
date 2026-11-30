@@ -1,6 +1,7 @@
 'use client';
 
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { ToastProvider } from '../context/ToastContext';
 import Navbar from '../components/Navbar';
 import AuthModal from '../components/AuthModal';
 import SettingsModal from '../components/SettingsModal';
@@ -35,8 +36,10 @@ function AppShell({ children }) {
 
 export default function Providers({ children }) {
   return (
-    <AuthProvider>
-      <AppShell>{children}</AppShell>
-    </AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
+        <AppShell>{children}</AppShell>
+      </AuthProvider>
+    </ToastProvider>
   );
 }

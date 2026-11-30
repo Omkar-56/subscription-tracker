@@ -3,8 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { api } from '../api/client';
+import { useToast } from '../context/ToastContext';
 
 export default function ForgotPassword() {
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -18,9 +20,13 @@ export default function ForgotPassword() {
     try {
       const res = await api.forgotPassword(email);
       setSubmitted(true);
-      setMessage(res.message || 'If an account exists with this email, a reset link has been sent.');
+      const msg = res.message || 'If an account exists with this email, a reset link has been sent.';
+      setMessage(msg);
+      toast.success('Password reset link sent!');
     } catch (err) {
-      setError(err.message || 'Failed to request password reset');
+      const msg = err.message || 'Failed to request password reset';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }

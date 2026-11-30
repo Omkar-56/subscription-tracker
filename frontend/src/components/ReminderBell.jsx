@@ -4,8 +4,10 @@ import { useState, useEffect, useRef } from 'react';
 import { api } from '../api/client';
 import BrandLogo from './BrandLogo';
 import { formatMoney, formatDate, daysUntil } from '../utils/date';
+import { useToast } from '../context/ToastContext';
 
 export default function ReminderBell({ onConfirmPayment, onCancelGuide, onConvertTrial }) {
+  const toast = useToast();
   const [reminders, setReminders] = useState([]);
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -56,8 +58,10 @@ export default function ReminderBell({ onConfirmPayment, onCancelGuide, onConver
     try {
       await api.dismissReminder(id);
       setReminders((prev) => prev.filter((r) => r.id !== id));
+      toast.success('Reminder dismissed');
     } catch (err) {
       console.error(err);
+      toast.error(err.message || 'Could not dismiss reminder');
     }
   }
 

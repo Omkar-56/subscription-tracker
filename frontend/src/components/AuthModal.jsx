@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../api/client';
 import GoogleSignInButton from './GoogleSignInButton';
 import AuthBlobCompanion from './AuthBlobCompanion';
@@ -11,6 +12,7 @@ import RadialFillButton from './RadialFillButton';
 export default function AuthModal({ isOpen, initialMode = 'login', onClose }) {
   const [mode, setMode] = useState(initialMode); // 'login' | 'register' | 'forgot'
   const { login, register } = useAuth();
+  const toast = useToast();
   const router = useRouter();
   const pathname = usePathname();
   const modalCardRef = useRef(null);
@@ -116,9 +118,13 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose }) {
     try {
       const res = await api.forgotPassword(email);
       setForgotSuccess(true);
-      setForgotMessage(res.message || 'If an account exists with this email, a reset link has been sent.');
+      const msg = res.message || 'If an account exists with this email, a reset link has been sent.';
+      setForgotMessage(msg);
+      toast.success('Password reset link sent!');
     } catch (err) {
-      setError(err.message || 'Failed to request password reset');
+      const msg = err.message || 'Failed to request password reset';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -158,9 +164,10 @@ export default function AuthModal({ isOpen, initialMode = 'login', onClose }) {
       type="button"
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => setShowPassword((prev) => !prev)}
-      className="absolute inset-y-0 right-0 flex items-center pr-3 text-ink/40 hover:text-ink transition-colors cursor-pointer"
+      onFocus={handleFieldFocus('password')}
+      onBlur={handleFieldBlur('password')}
+      className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/40 hover:text-ink text-xs cursor-pointer select-none"
       aria-label={showPassword ? 'Hide password' : 'Show password'}
-      tabIndex={-1}
     >
       {showPassword ? (
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

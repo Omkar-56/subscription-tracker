@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import ReminderBell from "./ReminderBell";
 import PaymentConfirmModal from "./PaymentConfirmModal";
 import CancellationGuideModal from "./CancellationGuideModal";
@@ -31,6 +32,7 @@ export default function Navbar() {
     openRegister,
     openSettings,
   } = useAuth();
+  const toast = useToast();
   const router = useRouter();
   const pathname = usePathname();
   const [payingSub, setPayingSub] = useState(null);
@@ -126,19 +128,28 @@ export default function Navbar() {
 
   async function handleConfirmPayment(paymentData) {
     if (!payingSub) return;
-    await api.confirmPayment(payingSub.id, paymentData);
-    setPayingSub(null);
-    window.dispatchEvent(new CustomEvent("subspens:refresh"));
-    window.dispatchEvent(new CustomEvent("subtrack:refresh"));
+    try {
+      await api.confirmPayment(payingSub.id, paymentData);
+      toast.success(`Payment logged for ${payingSub.name}!`);
+      setPayingSub(null);
+      window.dispatchEvent(new CustomEvent("subspens:refresh"));
+      window.dispatchEvent(new CustomEvent("subtrack:refresh"));
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+    } catch (err) {
+      toast.error(err.message || "Could not confirm payment");
+      throw err;
+    }
   }
 
   async function handleConvertTrial(sub) {
     try {
       await api.convertTrial(sub.id);
+      toast.success(`${sub.name} converted to subscription!`);
       window.dispatchEvent(new CustomEvent("subspens:refresh"));
       window.dispatchEvent(new CustomEvent("subtrack:refresh"));
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message || "Could not convert trial");
     }
   }
 
@@ -154,10 +165,12 @@ export default function Navbar() {
         status: newStatus,
         notes: subscription.notes || "",
       });
+      toast.success(newStatus === "cancelled" ? `${subscription.name} cancelled` : `${subscription.name} updated!`);
       window.dispatchEvent(new CustomEvent("subspens:refresh"));
       window.dispatchEvent(new CustomEvent("subtrack:refresh"));
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message || "Could not update subscription");
     }
   }
 

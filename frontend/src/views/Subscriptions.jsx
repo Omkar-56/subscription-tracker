@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import SubscriptionCard from "../components/SubscriptionCard";
 import SubscriptionForm from "../components/SubscriptionForm";
 import ReceiptParserModal from "../components/ReceiptParserModal";
@@ -65,6 +66,7 @@ function getSubscriptionCreationTime(sub) {
 
 export default function Subscriptions() {
   const { user, baseCurrency: ctxBaseCurrency } = useAuth();
+  const toast = useToast();
   const [subscriptions, setSubscriptions] = useState([]);
   const [priceIncreases, setPriceIncreases] = useState([]);
   const [error, setError] = useState("");
@@ -249,14 +251,8 @@ export default function Subscriptions() {
       ...data,
       name: rawName ? rawName.charAt(0).toUpperCase() + rawName.slice(1) : "",
     };
-    setShowForm(false);
 
-    try {
-      const res = await api.createSubscription(formattedData);
-      if (res?.subscription) {
-        setSubscriptions((prev) => [res.subscription, ...prev]);
-      }
-    } catch {
+    if (!user) {
       const guestSubs = getGuestSubs();
       const newSub = {
         ...formattedData,
@@ -268,9 +264,26 @@ export default function Subscriptions() {
       };
       saveGuestSubs([newSub, ...guestSubs]);
       setSubscriptions((prev) => [newSub, ...prev]);
+      setShowForm(false);
+      toast.success(`${formattedData.name} added!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+      return;
     }
-    refresh();
-    window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+
+    try {
+      const res = await api.createSubscription(formattedData);
+      if (res?.subscription) {
+        setSubscriptions((prev) => [res.subscription, ...prev]);
+      }
+      setShowForm(false);
+      toast.success(`${formattedData.name} added!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+    } catch (err) {
+      toast.error(err.message || "Could not add subscription");
+      throw err;
+    }
   }
 
   async function handleUpdate(data) {
@@ -280,71 +293,75 @@ export default function Subscriptions() {
       name: rawName ? rawName.charAt(0).toUpperCase() + rawName.slice(1) : "",
     };
     const idToEdit = editing?.id;
-    setEditing(null);
 
-    // Optimistic update
-    setSubscriptions((prev) =>
-      prev.map((s) =>
+    if (!user) {
+      const guestSubs = getGuestSubs().map((s) =>
         s.id === idToEdit
           ? { ...s, ...formattedData, amount: Number(formattedData.amount) }
           : s,
-      ),
-    );
+      );
+      saveGuestSubs(guestSubs);
+      setSubscriptions(guestSubs);
+      setEditing(null);
+      toast.success(`${formattedData.name} updated!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+      return;
+    }
 
     try {
       await api.updateSubscription(idToEdit, formattedData);
-    } catch {
-      const guestSubs = getGuestSubs().map((s) =>
-        s.id === idToEdit
-          ? { ...s, ...formattedData, amount: Number(formattedData.amount) }
-          : s,
+      setSubscriptions((prev) =>
+        prev.map((s) =>
+          s.id === idToEdit
+            ? { ...s, ...formattedData, amount: Number(formattedData.amount) }
+            : s,
+        ),
       );
-      saveGuestSubs(guestSubs);
+      setEditing(null);
+      toast.success(`${formattedData.name} updated!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+    } catch (err) {
+      toast.error(err.message || "Could not update subscription");
+      throw err;
     }
-    refresh();
-    window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
   }
 
   async function handleConvertTrial(subscription) {
-    // Optimistic update
     setSubscriptions((prev) =>
       prev.map((s) =>
         s.id === subscription.id ? { ...s, isFreeTrial: false } : s,
       ),
     );
-    try {
-      await api.convertTrial(subscription.id);
-    } catch {
+
+    if (!user) {
       const guestSubs = getGuestSubs().map((s) =>
         s.id === subscription.id ? { ...s, isFreeTrial: false } : s,
       );
       saveGuestSubs(guestSubs);
+      toast.success(`${subscription.name} converted to subscription!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+      return;
     }
-    refresh();
-    window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+
+    try {
+      await api.convertTrial(subscription.id);
+      toast.success(`${subscription.name} converted to subscription!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+    } catch (err) {
+      refresh();
+      toast.error(err.message || "Could not convert trial");
+    }
   }
 
   async function handleConfirmPayment(paymentData) {
     if (!payingSub) return;
     const subToPay = payingSub;
-    setPayingSub(null);
 
-    // Optimistic update
-    setSubscriptions((prev) =>
-      prev.map((s) => {
-        if (s.id === subToPay.id) {
-          const nextDateStr = formatDateIso(
-            addCycleToDate(s.nextRenewalDate, s.billingCycle || "monthly"),
-          );
-          return { ...s, nextRenewalDate: nextDateStr };
-        }
-        return s;
-      }),
-    );
-
-    try {
-      await api.confirmPayment(subToPay.id, paymentData);
-    } catch {
+    if (!user) {
       const guestSubs = getGuestSubs().map((s) => {
         if (s.id === subToPay.id) {
           const nextDateStr = formatDateIso(
@@ -355,18 +372,54 @@ export default function Subscriptions() {
         return s;
       });
       saveGuestSubs(guestSubs);
+      setSubscriptions(guestSubs);
+      setPayingSub(null);
+      toast.success(`Payment logged for ${subToPay.name}!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+      return;
     }
-    refresh();
-    window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+
+    try {
+      await api.confirmPayment(subToPay.id, paymentData);
+      setSubscriptions((prev) =>
+        prev.map((s) => {
+          if (s.id === subToPay.id) {
+            const nextDateStr = formatDateIso(
+              addCycleToDate(s.nextRenewalDate, s.billingCycle || "monthly"),
+            );
+            return { ...s, nextRenewalDate: nextDateStr };
+          }
+          return s;
+        }),
+      );
+      setPayingSub(null);
+      toast.success(`Payment logged for ${subToPay.name}!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+    } catch (err) {
+      toast.error(err.message || "Could not confirm payment");
+      throw err;
+    }
   }
 
   async function handleStatusChange(subscription, newStatus) {
-    // Optimistic update
     setSubscriptions((prev) =>
       prev.map((s) =>
         s.id === subscription.id ? { ...s, status: newStatus } : s,
       ),
     );
+
+    if (!user) {
+      const guestSubs = getGuestSubs().map((s) =>
+        s.id === subscription.id ? { ...s, status: newStatus } : s,
+      );
+      saveGuestSubs(guestSubs);
+      toast.success(newStatus === "cancelled" ? `${subscription.name} cancelled` : `${subscription.name} updated!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+      return;
+    }
 
     try {
       await api.updateSubscription(subscription.id, {
@@ -394,30 +447,38 @@ export default function Subscriptions() {
         postTrialCurrency:
           subscription.postTrialCurrency || subscription.currency,
       });
-    } catch {
-      const guestSubs = getGuestSubs().map((s) =>
-        s.id === subscription.id ? { ...s, status: newStatus } : s,
-      );
-      saveGuestSubs(guestSubs);
+      toast.success(newStatus === "cancelled" ? `${subscription.name} cancelled` : `${subscription.name} updated!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+    } catch (err) {
+      refresh();
+      toast.error(err.message || "Could not update subscription");
     }
-    refresh();
-    window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
   }
 
   async function handleDelete(subscription) {
     if (!confirm(`Delete ${subscription.name}?`)) return;
 
-    // Optimistic removal: remove immediately from UI so there's 0 delay
     setSubscriptions((prev) => prev.filter((s) => s.id !== subscription.id));
+
+    if (!user) {
+      const guestSubs = getGuestSubs().filter((s) => s.id !== subscription.id);
+      saveGuestSubs(guestSubs);
+      toast.success(`${subscription.name} deleted`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+      return;
+    }
 
     try {
       await api.deleteSubscription(subscription.id);
-    } catch {
-      const guestSubs = getGuestSubs().filter((s) => s.id !== subscription.id);
-      saveGuestSubs(guestSubs);
+      toast.success(`${subscription.name} deleted`);
+      refresh();
+      window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
+    } catch (err) {
+      refresh();
+      toast.error(err.message || "Could not delete subscription");
     }
-    refresh();
-    window.dispatchEvent(new CustomEvent("subspens:reminders-refresh"));
   }
 
   // Extract unique categories from actual data

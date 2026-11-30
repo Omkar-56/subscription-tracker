@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import StatCard from '../components/StatCard';
 import ForecastChart from '../components/ForecastChart';
 import CategoryBreakdown from '../components/CategoryBreakdown';
@@ -99,6 +100,7 @@ function computeGuestForecast(currency) {
 
 export default function Dashboard() {
   const { user, baseCurrency: ctxBaseCurrency } = useAuth();
+  const toast = useToast();
   const [summary, setSummary] = useState(null);
   const [forecast, setForecast] = useState(null);
   const [payingSub, setPayingSub] = useState(null);
@@ -164,9 +166,7 @@ export default function Dashboard() {
 
   async function handleConfirmPayment(paymentData) {
     if (!payingSub) return;
-    try {
-      await api.confirmPayment(payingSub.id, paymentData);
-    } catch {
+    if (!user) {
       const guestSubs = getGuestSubs().map((s) => {
         if (s.id === payingSub.id) {
           const nextDateStr = formatDateIso(addCycleToDate(s.nextRenewalDate, s.billingCycle || 'monthly'));
@@ -175,27 +175,58 @@ export default function Dashboard() {
         return s;
       });
       saveGuestSubs(guestSubs);
+      toast.success(`Payment logged for ${payingSub.name}!`);
+      setPayingSub(null);
+      refresh();
+      window.dispatchEvent(new CustomEvent('subspens:reminders-refresh'));
+      return;
     }
-    setPayingSub(null);
-    refresh();
-    window.dispatchEvent(new CustomEvent('subspens:reminders-refresh'));
+
+    try {
+      await api.confirmPayment(payingSub.id, paymentData);
+      toast.success(`Payment logged for ${payingSub.name}!`);
+      setPayingSub(null);
+      refresh();
+      window.dispatchEvent(new CustomEvent('subspens:reminders-refresh'));
+    } catch (err) {
+      toast.error(err.message || 'Could not confirm payment');
+      throw err;
+    }
   }
 
   async function handleConvertTrial(sub) {
-    try {
-      await api.convertTrial(sub.id);
-      refresh();
-      window.dispatchEvent(new CustomEvent('subspens:reminders-refresh'));
-    } catch {
+    if (!user) {
       const guestSubs = getGuestSubs().map((s) =>
         s.id === sub.id ? { ...s, isFreeTrial: false } : s
       );
       saveGuestSubs(guestSubs);
+      toast.success(`${sub.name} converted to subscription!`);
       refresh();
+      return;
+    }
+
+    try {
+      await api.convertTrial(sub.id);
+      toast.success(`${sub.name} converted to subscription!`);
+      refresh();
+      window.dispatchEvent(new CustomEvent('subspens:reminders-refresh'));
+    } catch (err) {
+      toast.error(err.message || 'Could not convert trial');
     }
   }
 
   async function handleStatusChange(subscription, newStatus) {
+    if (!user) {
+      const guestSubs = getGuestSubs().map((s) =>
+        s.id === subscription.id ? { ...s, status: newStatus } : s
+      );
+      saveGuestSubs(guestSubs);
+      toast.success(newStatus === 'cancelled' ? `${subscription.name} cancelled` : `${subscription.name} updated!`);
+      setGuideSub(null);
+      refresh();
+      return;
+    }
+
     try {
       await api.updateSubscription(subscription.id, {
         name: subscription.name,
@@ -207,16 +238,12 @@ export default function Dashboard() {
         status: newStatus,
         notes: subscription.notes || '',
       });
+      toast.success(newStatus === 'cancelled' ? `${subscription.name} cancelled` : `${subscription.name} updated!`);
       setGuideSub(null);
       refresh();
       window.dispatchEvent(new CustomEvent('subspens:reminders-refresh'));
-    } catch {
-      const guestSubs = getGuestSubs().map((s) =>
-        s.id === subscription.id ? { ...s, status: newStatus } : s
-      );
-      saveGuestSubs(guestSubs);
-      setGuideSub(null);
-      refresh();
+    } catch (err) {
+      toast.error(err.message || 'Could not update subscription');
     }
   }
 
