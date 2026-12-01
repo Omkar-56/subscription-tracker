@@ -716,13 +716,13 @@ function Footer() {
               <img
                 src="/logo/logo.svg"
                 alt="Subspens"
-                className="h-8 w-auto object-contain shrink-0"
+                className="h-8 w-auto object-contain shrink-0 -translate-y-0.5"
                 style={{ display: "block" }}
               />
               <img
                 src="/logo/logo-t.svg"
                 alt="Subspens"
-                className="h-8 w-auto object-contain shrink-0"
+                className="h-9 w-auto object-contain shrink-0"
                 style={{ display: "block" }}
               />
             </Link>

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
+import { motion, AnimatePresence } from "motion/react";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import ReminderBell from "./ReminderBell";
@@ -21,6 +22,36 @@ const CURRENCIES = [
   { code: "SGD", label: "SG$ SGD" },
   { code: "AUD", label: "A$ AUD" },
 ];
+
+const NAV_LINKS = [
+  { href: "/", label: "Home", exact: true },
+  { href: "/subscriptions", label: "Subscriptions", exact: false },
+  { href: "/dashboard", label: "Overview", exact: false },
+];
+
+const NAV_UNDERLINE_VARIANTS = {
+  initial: ({ dir }) => ({
+    scaleX: 0,
+    transformOrigin: dir >= 0 ? "left center" : "right center",
+  }),
+  animate: ({ dir, hasPrev }) => ({
+    scaleX: 1,
+    transformOrigin: dir >= 0 ? "left center" : "right center",
+    transition: {
+      duration: 0.35,
+      delay: hasPrev ? 0.26 : 0,
+      ease: [0.22, 1, 0.36, 1],
+    },
+  }),
+  exit: ({ dir }) => ({
+    scaleX: 0,
+    transformOrigin: dir >= 0 ? "right center" : "left center",
+    transition: {
+      duration: 0.28,
+      ease: [0.4, 0, 1, 1],
+    },
+  }),
+};
 
 export default function Navbar() {
   const {
@@ -43,21 +74,34 @@ export default function Navbar() {
   const mobileMenuRef = useRef(null);
   const accountMenuRef = useRef(null);
 
-  const getLinkClass = (path, exact = false) => {
-    const isActive = exact
+  const isNavActive = (path, exact = false) =>
+    exact
       ? pathname === path
       : pathname === path || (pathname && pathname.startsWith(path + "/"));
-    return `px-1 pb-1 border-b-2 text-sm transition-colors ${
-      isActive
-        ? "border-ledger text-ink font-medium"
-        : "border-transparent text-ink/50 hover:text-ink"
-    }`;
-  };
+
+  const activeNavIndex = NAV_LINKS.findIndex(({ href, exact }) =>
+    isNavActive(href, exact)
+  );
+  const prevActiveIndexRef = useRef(activeNavIndex);
+  const navDirectionRef = useRef(1);
+
+  const prevNavIndex = prevActiveIndexRef.current;
+  const hasPrevNav = prevNavIndex !== -1 && prevNavIndex !== activeNavIndex;
+  if (
+    activeNavIndex !== -1 &&
+    prevNavIndex !== -1 &&
+    activeNavIndex !== prevNavIndex
+  ) {
+    navDirectionRef.current = activeNavIndex > prevNavIndex ? 1 : -1;
+  }
+  const navDirection = navDirectionRef.current;
+
+  useEffect(() => {
+    prevActiveIndexRef.current = activeNavIndex;
+  }, [activeNavIndex]);
 
   const getMobileLinkClass = (path, exact = false) => {
-    const isActive = exact
-      ? pathname === path
-      : pathname === path || (pathname && pathname.startsWith(path + "/"));
+    const isActive = isNavActive(path, exact);
     return `block w-full py-3 text-base font-medium border-b border-line/30 transition-colors ${
       isActive ? "text-ledger" : "text-ink/70 hover:text-ink"
     }`;
@@ -206,13 +250,13 @@ export default function Navbar() {
               <img
                 src="/logo/logo.svg"
                 alt="Subspens - Free Online Subscription Tracker"
-                className="h-8 w-auto object-contain shrink-0"
+                className="h-8 w-auto object-contain shrink-0 -translate-y-0.5"
                 style={{ display: 'block' }}
               />
               <img
                 src="/logo/logo-t.svg"
                 alt="Subspens"
-                className="h-8 w-auto object-contain shrink-0"
+                className="h-9 w-auto object-contain shrink-0"
                 style={{ display: 'block' }}
               />
             </Link>
@@ -220,18 +264,44 @@ export default function Navbar() {
 
           {/* Centered Navigation - desktop only */}
           <nav className="hidden md:flex items-center gap-6 sm:gap-8 absolute left-1/2 -translate-x-1/2">
-            <Link href="/" className={getLinkClass("/", true)}>
-              Home
-            </Link>
-            <Link
-              href="/subscriptions"
-              className={getLinkClass("/subscriptions")}
-            >
-              Subscriptions
-            </Link>
-            <Link href="/dashboard" className={getLinkClass("/dashboard")}>
-              Overview
-            </Link>
+            {NAV_LINKS.map(({ href, label, exact }) => {
+              const active = isNavActive(href, exact);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`group relative px-1 pb-0.5 text-[15px] transition-colors duration-200 ${
+                    active
+                      ? "text-ink font-medium"
+                      : "text-ink/50 hover:text-ink"
+                  }`}
+                >
+                  {label}
+                  <AnimatePresence
+                    initial={false}
+                    custom={{ dir: navDirection, hasPrev: hasPrevNav }}
+                  >
+                    {active && (
+                      <motion.span
+                        key="active-underline"
+                        custom={{ dir: navDirection, hasPrev: hasPrevNav }}
+                        variants={NAV_UNDERLINE_VARIANTS}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        className="absolute left-0 right-0 bottom-0 z-10 h-[2px] rounded-full bg-ledger"
+                      />
+                    )}
+                  </AnimatePresence>
+                  {!active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 right-0 bottom-0 z-0 h-[2px] rounded-full bg-ledger/40 scale-x-0 origin-center transition-transform duration-300 ease-out group-hover:scale-x-100"
+                    />
+                  )}
+                </Link>
+              );
+            })}
           </nav>
 
           {/* Right side - desktop only */}
