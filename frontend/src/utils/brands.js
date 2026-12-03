@@ -323,9 +323,16 @@ export function getDomainForName(name = '') {
   return null;
 }
 
+const LOCAL_DOMAIN_LOGOS = {
+  'spotify.com': '/logo/spotify.svg',
+};
+
 export function getBrandLogoUrl(name = '') {
   const domain = getDomainForName(name);
   if (!domain) return null;
+  if (LOCAL_DOMAIN_LOGOS[domain]) {
+    return LOCAL_DOMAIN_LOGOS[domain];
+  }
   // High quality Google S2 favicon service (fast, free, CDN-backed)
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
 }
