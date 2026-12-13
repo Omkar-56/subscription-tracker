@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import BrandLogo from './BrandLogo';
 import { formatDate, formatMoney, daysUntil } from '../utils/date';
 import { formatCategoryLabel, getCategoryChartColor } from '../utils/brands';
@@ -20,6 +20,33 @@ export default function SubscriptionCard({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
+  const dropdownRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+
+    function positionMenu() {
+      const trigger = menuRef.current.getBoundingClientRect();
+      const menu = dropdownRef.current;
+      const above = trigger.top;
+      const below = window.innerHeight - trigger.bottom;
+      const gap = parseFloat(getComputedStyle(menu).marginTop);
+      const inset = gap + 8;
+      const borders = menu.offsetHeight - menu.clientHeight;
+      const openAbove = menu.scrollHeight + borders + inset > below && above > below;
+      menu.style.top = openAbove ? 'auto' : '100%';
+      menu.style.bottom = openAbove ? '100%' : 'auto';
+      menu.style.maxHeight = `${Math.max(0, (openAbove ? above : below) - inset)}px`;
+    }
+
+    positionMenu();
+    window.addEventListener('resize', positionMenu);
+    window.addEventListener('scroll', positionMenu, true);
+    return () => {
+      window.removeEventListener('resize', positionMenu);
+      window.removeEventListener('scroll', positionMenu, true);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -184,7 +211,7 @@ export default function SubscriptionCard({
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 top-full mt-1.5 w-44 overflow-hidden rounded-2xl squircle border border-line bg-white py-1 shadow-lg z-50">
+            <div ref={dropdownRef} className="absolute right-0 my-1.5 w-44 overflow-y-auto rounded-2xl squircle border border-line bg-white py-1 shadow-lg z-50">
               {/* Cancel Guide */}
               {onCancelGuide && subscription.status === 'active' && (
                 <button

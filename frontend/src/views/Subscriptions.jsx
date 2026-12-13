@@ -1193,7 +1193,7 @@ export default function Subscriptions() {
       </div>
 
       {/* Subscription List */}
-      <div className="overflow-hidden rounded-2xl squircle border border-line bg-paper px-2 sm:px-4">
+      <div className="rounded-2xl squircle border border-line bg-paper px-2 sm:px-4">
         {filteredSubscriptions.length === 0 && (
           <div className="py-14 text-center flex flex-col items-center justify-center">
             {subscriptions.length === 0 && (
